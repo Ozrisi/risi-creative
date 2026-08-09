@@ -92,6 +92,8 @@
     .line-mask > *{ display:block; transform:translateY(115%); }
     .fade{ opacity:0; transform:translateY(28px); transition:opacity .9s var(--ease), transform .9s var(--ease); }
     .fade.in{ opacity:1; transform:none; }
+    .stagger-item{ opacity:0; transform:translateY(18px); }
+    .stagger-item.in{ opacity:1; transform:none; }
     .card{ background:var(--card); border-radius:var(--r); box-shadow:var(--shadow); border:1px solid var(--line); }
 
     /* Pills / buttons */
@@ -110,6 +112,7 @@
     .btn-accent:hover::after,.btn-dark:hover::after{ transform:translateY(0); }
     .btn-ghost{ border-color:var(--line); color:var(--fg); background:var(--card); }
     .btn-ghost:hover{ border-color:var(--fg); }
+    .btn:active, .cc-btn:active, .pill:active, .theme-btn:active{ transform:scale(.96) !important; }
 
     /* Live status bar */
     .live{ position:sticky; top:0; z-index:70; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px var(--pad); background:var(--card); border-bottom:1px solid var(--line); font-family:'Space Mono'; font-size:12px; letter-spacing:.06em; }
@@ -119,10 +122,15 @@
     .live .rec{ width:8px; height:8px; border-radius:50%; background:var(--accent); animation:blink 1.4s infinite; }
     @keyframes blink{ 50%{ opacity:.25; } }
 
+    /* Scroll progress */
+    .progress{ position:fixed; top:0; left:0; height:2.5px; background:var(--accent); z-index:80; width:0%; box-shadow:0 0 8px rgba(255,90,42,.5); }
+
     /* Nav (floating pill) */
     .nav{ position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:65; display:flex; gap:6px; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:999px; box-shadow:var(--shadow); }
-    .nav a{ font-family:'Space Grotesk'; font-weight:600; font-size:14px; padding:9px 17px; border-radius:999px; transition:background .3s, color .3s; }
+    .nav-indicator{ position:absolute; top:6px; left:6px; height:calc(100% - 12px); border-radius:999px; background:var(--card-2); z-index:0; transition:transform .45s var(--elastic), width .45s var(--elastic), opacity .3s; opacity:0; pointer-events:none; }
+    .nav a{ position:relative; z-index:1; font-family:'Space Grotesk'; font-weight:600; font-size:14px; padding:9px 17px; border-radius:999px; transition:background .3s, color .3s; }
     .nav a:hover{ background:var(--card-2); }
+    .nav a.active{ color:var(--accent); }
     .nav a.cta{ background:var(--fg); color:var(--card); }
     .nav a.cta:hover{ background:var(--accent); }
     .theme-btn{ width:38px; height:38px; border-radius:50%; border:1px solid var(--line); background:var(--card-2); color:var(--fg); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform .5s var(--elastic); }
@@ -163,7 +171,8 @@
 
     /* Marquee */
     .marquee{ overflow:hidden; white-space:nowrap; padding:14px 0; margin-top:30px; }
-    .marquee .track{ display:inline-flex; gap:20px; animation:marq 26s linear infinite; }
+    .marquee .track{ display:inline-flex; gap:20px; animation:marq 26s linear infinite; animation-play-state:running; }
+    .marquee:hover .track{ animation-play-state:paused; }
     .marquee .m{ font-family:'Space Grotesk'; font-weight:700; font-size:clamp(20px,3vw,34px); letter-spacing:-.02em; display:inline-flex; align-items:center; gap:20px; }
     .marquee .m::after{ content:"✦"; color:var(--accent); }
     @keyframes marq{ to{ transform:translateX(-50%); } }
@@ -189,6 +198,9 @@
     .browser .bar i{ width:11px; height:11px; border-radius:50%; background:var(--muted); opacity:.6; }
     .browser .bar i:nth-child(1){ background:#ff5f57; opacity:1 } .browser .bar i:nth-child(2){ background:#febc2e; opacity:1 } .browser .bar i:nth-child(3){ background:#28c840; opacity:1 }
     .browser .shot{ height:clamp(180px,26vw,260px); }
+    .browser{ position:relative; }
+    .browser img{ transition:transform .6s var(--ease); }
+    .wcard:hover .browser img, .shot-item:hover .browser img{ transform:scale(1.045); }
     .g1{ background:linear-gradient(135deg,#ff5a2a,#ffb03a) } .g2{ background:linear-gradient(135deg,#2b6bff,#7c4dff) }
     .g3{ background:linear-gradient(135deg,#0fbf9f,#2b6bff) } .g4{ background:linear-gradient(135deg,#ff4d9d,#7c4dff) }
     .wend{ display:flex; align-items:center; }
@@ -325,7 +337,7 @@
     @media (prefers-reduced-motion:reduce){
       *{ animation:none !important; transition:none !important; }
       .line-mask > *, .loader .l-name span{ transform:none !important; }
-      .fade{ opacity:1 !important; transform:none !important; }
+      .fade, .stagger-item{ opacity:1 !important; transform:none !important; }
     }
   </style>
 </head>
@@ -333,6 +345,7 @@
   <div class="sky" aria-hidden="true"></div>
   <div class="clouds" aria-hidden="true"></div>
   <div class="cursor" id="cursor" aria-hidden="true"></div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
 
   <div class="loader" id="loader">
     <div class="l-name"><span>Risi Creative</span></div>
@@ -346,11 +359,12 @@
   </div>
 
   <!-- Floating nav -->
-  <nav class="nav">
-    <a href="#top" class="hideable" data-cursor>Ana Sayfa</a>
-    <a href="#work" class="hideable" data-cursor>Çalışmalar</a>
-    <a href="#sistem" class="hideable" data-cursor>Sistem</a>
-    <a href="#services" class="hideable" data-cursor>Hizmetler</a>
+  <nav class="nav" id="mainNav">
+    <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
+    <a href="#top" class="hideable" data-cursor data-nav>Ana Sayfa</a>
+    <a href="#work" class="hideable" data-cursor data-nav>Çalışmalar</a>
+    <a href="#sistem" class="hideable" data-cursor data-nav>Sistem</a>
+    <a href="#services" class="hideable" data-cursor data-nav>Hizmetler</a>
     <button class="theme-btn" id="themeBtn" data-cursor aria-label="Tema">
       <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg>
       <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.3 6.3 0 0 0 10.5 10.5z"/></svg>
@@ -413,7 +427,7 @@
         <p class="fade">Strateji, yaratıcı fikir ve yapay zekânın buluştuğu projeler. Kaydırın ya da sürükleyin.</p>
       </div>
       <div class="work-scroll" id="workScroll">
-        <article class="wcard card">
+        <article class="wcard card" data-tilt data-tilt-soft>
           <div class="whead"><span class="n mono">01 · Özel Yazılım · Hukuk</span></div>
           <h3>Tahsilat<em>çı</em></h3>
           <p>Bir hukuk bürosu için sıfırdan geliştirdiğimiz akıllı tahsilat & icra takip sistemi. Dava takip ve muhasebe gibi modülleri talebe göre tek kurulumda birleştiriyoruz — masaüstü ve mobilde aynı akıcılıkta.</p>
@@ -421,19 +435,19 @@
             <img src="assets/tahsilatci/panel.jpg" alt="Tahsilatçı ana panel" loading="lazy" width="1440" height="900">
           </div>
         </article>
-        <article class="wcard card">
+        <article class="wcard card" data-tilt data-tilt-soft>
           <div class="whead"><span class="n mono">02 · AI Kampanya</span></div>
           <h3>Nova <em>Labs</em></h3>
           <p>Yapay zekâ ile yüzlerce reklam varyasyonu, otomatik test ve optimizasyon.</p>
           <div class="browser"><div class="bar"><i></i><i></i><i></i></div><div class="shot g2"></div></div>
         </article>
-        <article class="wcard card">
+        <article class="wcard card" data-tilt data-tilt-soft>
           <div class="whead"><span class="n mono">03 · Sosyal Medya</span></div>
           <h3>Marea</h3>
           <p>İçerik üretimi ve büyüme stratejisiyle 6 ayda güçlü bir topluluk.</p>
           <div class="browser"><div class="bar"><i></i><i></i><i></i></div><div class="shot g3"></div></div>
         </article>
-        <article class="wcard card">
+        <article class="wcard card" data-tilt data-tilt-soft>
           <div class="whead"><span class="n mono">04 · Web Deneyimi</span></div>
           <h3>Helios</h3>
           <p>Sinematik, etkileşimli bir web deneyimi. Tasarımdan koda uçtan uca.</p>
@@ -483,15 +497,15 @@
 
       <!-- Ekran görüntüsü galerisi -->
       <div class="shot-gallery fade">
-        <figure class="shot-item card">
+        <figure class="shot-item card" data-tilt data-tilt-soft>
           <div class="browser"><div class="bar"><i></i><i></i><i></i></div><img src="assets/tahsilatci/beklentiler.jpg" alt="Tahsilatçı beklenti takibi — ödeme sözleri ve takvim" loading="lazy" width="1440" height="900"></div>
           <figcaption class="shot-cap"><div class="t">Hedef & beklenti takibi</div><div class="d">Ödeme sözleri, geciken/kısmi durumlar, aylık beklenti takvimi.</div></figcaption>
         </figure>
-        <figure class="shot-item card">
+        <figure class="shot-item card" data-tilt data-tilt-soft>
           <div class="browser"><div class="bar"><i></i><i></i><i></i></div><img src="assets/tahsilatci/borclular.jpg" alt="Tahsilatçı borçlu takip listesi" loading="lazy" width="1440" height="900"></div>
           <figcaption class="shot-cap"><div class="t">Borçlu yönetimi</div><div class="d">Filtrelenebilir liste, sorumlu ataması, dosya durumu ve notlar.</div></figcaption>
         </figure>
-        <figure class="shot-item card">
+        <figure class="shot-item card" data-tilt data-tilt-soft>
           <div class="browser"><div class="bar"><i></i><i></i><i></i></div><img src="assets/tahsilatci/login.jpg" alt="Tahsilatçı güvenli giriş ekranı" loading="lazy" width="1440" height="900"></div>
           <figcaption class="shot-cap"><div class="t">Markanıza özel giriş</div><div class="d">Kurumsal renk ve logonuzla kişiselleştirilen güvenli giriş.</div></figcaption>
         </figure>
@@ -502,42 +516,42 @@
     <!-- SERVICES -->
     <section class="sec wrap" id="services">
       <div class="sec-head"><div><span class="tag">— Hizmetler</span><h2 class="fade" style="margin-top:8px">Ne <em>yapıyoruz?</em></h2></div><p class="fade">Fikirden sonuca, ihtiyacınız olan her alanda tek çatı altında.</p></div>
-      <div class="cap-grid" style="gap:12px">
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></svg></span>Marka &amp; Kimlik</span>
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 8l7-5 7 5"/></svg></span>Yapay Zekâ Reklam</span>
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg></span>Otomasyon &amp; CRM</span>
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/></svg></span>Sosyal Medya</span>
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/></svg></span>Web &amp; Deneyim</span>
-        <span class="pill" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18l6-6 4 4 6-8"/></svg></span>Performans</span>
+      <div class="cap-grid" style="gap:12px" data-stagger>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></svg></span>Marka &amp; Kimlik</span>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 8l7-5 7 5"/></svg></span>Yapay Zekâ Reklam</span>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg></span>Otomasyon &amp; CRM</span>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/></svg></span>Sosyal Medya</span>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/></svg></span>Web &amp; Deneyim</span>
+        <span class="pill stagger-item" data-cursor><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18l6-6 4 4 6-8"/></svg></span>Performans</span>
       </div>
     </section>
 
     <!-- AUTOMATION -->
     <section class="sec wrap" id="automation">
       <div class="sec-head"><div><span class="tag">— Yapay Zekâ Otomasyonu</span><h2 class="fade" style="margin-top:8px">7/24 <em>çalışan</em> sistemler</h2></div><p class="fade">Sürekli üreten, ölçen ve kendini iyileştiren yapay zekâ akışları.</p></div>
-      <div class="flow fade">
-        <div class="node card"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div><div class="n-step mono">01</div><h3>Girdi</h3></div><p>Marka, veri ve hedefler yapay zekânın anlayacağı yapıya dönüşür.</p></div>
-        <div class="node card"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div><div class="n-step mono">02</div><h3>Yapay Zekâ</h3></div><p>Metin, görsel ve kampanyalar saniyeler içinde üretilip test edilir.</p></div>
-        <div class="node card"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20 7l-9 9-4-4"/><path d="M4 20h16"/></svg></div><div class="n-step mono">03</div><h3>Otomasyon</h3></div><p>Yayın, hedefleme ve raporlama otomatik; sistem kendini optimize eder.</p></div>
-        <div class="node card"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18l6-6 4 4 6-8"/></svg></div><div class="n-step mono">04</div><h3>Sonuç</h3></div><p>Ölçülebilir büyüme, düşük maliyet ve size kalan tek şey: yaratıcılık.</p></div>
+      <div class="flow" data-stagger>
+        <div class="node card stagger-item"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div><div class="n-step mono">01</div><h3>Girdi</h3></div><p>Marka, veri ve hedefler yapay zekânın anlayacağı yapıya dönüşür.</p></div>
+        <div class="node card stagger-item"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div><div class="n-step mono">02</div><h3>Yapay Zekâ</h3></div><p>Metin, görsel ve kampanyalar saniyeler içinde üretilip test edilir.</p></div>
+        <div class="node card stagger-item"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20 7l-9 9-4-4"/><path d="M4 20h16"/></svg></div><div class="n-step mono">03</div><h3>Otomasyon</h3></div><p>Yayın, hedefleme ve raporlama otomatik; sistem kendini optimize eder.</p></div>
+        <div class="node card stagger-item"><div><div class="n-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18l6-6 4 4 6-8"/></svg></div><div class="n-step mono">04</div><h3>Sonuç</h3></div><p>Ölçülebilir büyüme, düşük maliyet ve size kalan tek şey: yaratıcılık.</p></div>
       </div>
     </section>
 
     <!-- STATS -->
     <section class="sec wrap">
-      <div class="stats">
-        <div class="stat card fade"><div class="val"><span class="n">0</span>×</div><div class="lab">Daha hızlı üretim</div></div>
-        <div class="stat card fade"><div class="val"><span class="n">0</span>+</div><div class="lab">Yapay zekâ aracı</div></div>
-        <div class="stat card fade"><div class="val">24/7</div><div class="lab">Çalışan otomasyon</div></div>
-        <div class="stat card fade"><div class="val">∞</div><div class="lab">Yaratıcı fikir</div></div>
+      <div class="stats" data-stagger>
+        <div class="stat card stagger-item"><div class="val"><span class="n">0</span>×</div><div class="lab">Daha hızlı üretim</div></div>
+        <div class="stat card stagger-item"><div class="val"><span class="n">0</span>+</div><div class="lab">Yapay zekâ aracı</div></div>
+        <div class="stat card stagger-item"><div class="val">24/7</div><div class="lab">Çalışan otomasyon</div></div>
+        <div class="stat card stagger-item"><div class="val">∞</div><div class="lab">Yaratıcı fikir</div></div>
       </div>
     </section>
 
     <!-- STACK -->
     <section class="sec wrap" id="stack">
       <div class="sec-head"><div><span class="tag">— Teknoloji Yığınımız</span><h2 class="fade" style="margin-top:8px">Güç aldığımız <em>araçlar</em></h2></div><p class="fade">Önde gelen yapay zekâ ve otomasyon platformlarını bir arada kullanıyoruz.</p></div>
-      <div class="stack-grid fade">
-        <span class="spill" data-cursor>OpenAI · ChatGPT</span><span class="spill" data-cursor>Anthropic · Claude</span><span class="spill" data-cursor>Google · Gemini</span><span class="spill" data-cursor>Midjourney</span><span class="spill" data-cursor>Runway</span><span class="spill" data-cursor>ElevenLabs</span><span class="spill" data-cursor>Perplexity</span><span class="spill" data-cursor>Zapier</span><span class="spill" data-cursor>Make</span><span class="spill" data-cursor>n8n</span><span class="spill" data-cursor>HubSpot</span><span class="spill" data-cursor>Meta Ads</span><span class="spill" data-cursor>Google Ads</span><span class="spill" data-cursor>Figma</span>
+      <div class="stack-grid" data-stagger>
+        <span class="spill stagger-item" data-cursor>OpenAI · ChatGPT</span><span class="spill stagger-item" data-cursor>Anthropic · Claude</span><span class="spill stagger-item" data-cursor>Google · Gemini</span><span class="spill stagger-item" data-cursor>Midjourney</span><span class="spill stagger-item" data-cursor>Runway</span><span class="spill stagger-item" data-cursor>ElevenLabs</span><span class="spill stagger-item" data-cursor>Perplexity</span><span class="spill stagger-item" data-cursor>Zapier</span><span class="spill stagger-item" data-cursor>Make</span><span class="spill stagger-item" data-cursor>n8n</span><span class="spill stagger-item" data-cursor>HubSpot</span><span class="spill stagger-item" data-cursor>Meta Ads</span><span class="spill stagger-item" data-cursor>Google Ads</span><span class="spill stagger-item" data-cursor>Figma</span>
       </div>
       <p class="stack-note">Projelerimizde kullandığımız başlıca yapay zekâ ve otomasyon araçları. Markalar sahiplerine aittir.</p>
     </section>
@@ -545,21 +559,21 @@
     <!-- FAQ -->
     <section class="sec wrap" id="faq">
       <div class="sec-head"><div><span class="tag">— SSS</span><h2 class="fade" style="margin-top:8px">Merak <em>edilenler</em></h2></div></div>
-      <div class="faq fade">
-        <div class="faq-item card"><button class="faq-q" data-cursor>Hangi hizmetleri sunuyorsunuz? <span class="pl">+</span></button><div class="faq-a"><p>Marka kimliği, yapay zekâ destekli reklam, otomasyon & CRM, sosyal medya, web & deneyim tasarımı ve performans pazarlama.</p></div></div>
-        <div class="faq-item card"><button class="faq-q" data-cursor>Yapay zekâ otomasyonu ne işime yarar? <span class="pl">+</span></button><div class="faq-a"><p>Tekrarlayan işleri — içerik, yayın, raporlama, müşteri iletişimi — otomatikleştirir. Ekibiniz stratejiye odaklanır; süreç 7/24 çalışır.</p></div></div>
-        <div class="faq-item card"><button class="faq-q" data-cursor>Bize özel bir program/yazılım yaptırabilir miyiz? <span class="pl">+</span></button><div class="faq-a"><p>Evet — asıl işimiz bu. Hazır bir programa uyum sağlamak yerine, işinizi ve ekibinizin çalışma biçimini çıkarıp tam size özel bir sistem kuruyoruz. Hukuk büroları için önceliğimiz var (bkz. Tahsilatçı), ama her sektöre özel yazılım ve otomasyon geliştiriyoruz.</p></div></div>
-        <div class="faq-item card"><button class="faq-q" data-cursor>Verilerimiz güvende mi? <span class="pl">+</span></button><div class="faq-a"><p>Sistemleriniz kendi kontrolünüzdeki ortamda çalışır; otomatik yedekleme ve rol bazlı yetkilendirme standarttır. Tanıtımlarımızda müşteri verileri asla paylaşılmaz — örnek görseller temsilî ve maskelidir.</p></div></div>
-        <div class="faq-item card"><button class="faq-q" data-cursor>Küçük bir işletme için uygun mu? <span class="pl">+</span></button><div class="faq-a"><p>Kesinlikle. Çözümleri ölçeğinize ve bütçenize göre kuruyoruz.</p></div></div>
-        <div class="faq-item card"><button class="faq-q" data-cursor>Nasıl başlıyoruz? <span class="pl">+</span></button><div class="faq-a"><p>Aşağıdan bize yazın; kısa bir tanışmayla ihtiyaçlarınızı dinliyoruz.</p></div></div>
+      <div class="faq" data-stagger>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Hangi hizmetleri sunuyorsunuz? <span class="pl">+</span></button><div class="faq-a"><p>Marka kimliği, yapay zekâ destekli reklam, otomasyon & CRM, sosyal medya, web & deneyim tasarımı ve performans pazarlama.</p></div></div>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Yapay zekâ otomasyonu ne işime yarar? <span class="pl">+</span></button><div class="faq-a"><p>Tekrarlayan işleri — içerik, yayın, raporlama, müşteri iletişimi — otomatikleştirir. Ekibiniz stratejiye odaklanır; süreç 7/24 çalışır.</p></div></div>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Bize özel bir program/yazılım yaptırabilir miyiz? <span class="pl">+</span></button><div class="faq-a"><p>Evet — asıl işimiz bu. Hazır bir programa uyum sağlamak yerine, işinizi ve ekibinizin çalışma biçimini çıkarıp tam size özel bir sistem kuruyoruz. Hukuk büroları için önceliğimiz var (bkz. Tahsilatçı), ama her sektöre özel yazılım ve otomasyon geliştiriyoruz.</p></div></div>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Verilerimiz güvende mi? <span class="pl">+</span></button><div class="faq-a"><p>Sistemleriniz kendi kontrolünüzdeki ortamda çalışır; otomatik yedekleme ve rol bazlı yetkilendirme standarttır. Tanıtımlarımızda müşteri verileri asla paylaşılmaz — örnek görseller temsilî ve maskelidir.</p></div></div>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Küçük bir işletme için uygun mu? <span class="pl">+</span></button><div class="faq-a"><p>Kesinlikle. Çözümleri ölçeğinize ve bütçenize göre kuruyoruz.</p></div></div>
+        <div class="faq-item card stagger-item"><button class="faq-q" data-cursor>Nasıl başlıyoruz? <span class="pl">+</span></button><div class="faq-a"><p>Aşağıdan bize yazın; kısa bir tanışmayla ihtiyaçlarınızı dinliyoruz.</p></div></div>
       </div>
     </section>
 
     <!-- ABOUT -->
     <section class="sec wrap" id="about">
-      <div class="about-grid">
-        <div class="about-card card fade"><h2>Yaratıcılık ve <em>yapay zekâ</em>, aynı masada.</h2></div>
-        <div class="about-card card fade"><p>Risi Creative, yapay zekânın gücünü reklam ve tasarım dünyasıyla birleştiren bağımsız bir yaratıcı ajanstır. Markalara yalnızca dikkat çekici değil; akıllı, veriye dayalı ve kalıcı çözümler sunuyoruz.</p><p>Yaratıcı ekibi otomasyonla güçlendirerek hedeflerinize daha hızlı ulaşmanızı sağlıyoruz — biraz da eğlenerek.</p></div>
+      <div class="about-grid" data-stagger>
+        <div class="about-card card stagger-item"><h2>Yaratıcılık ve <em>yapay zekâ</em>, aynı masada.</h2></div>
+        <div class="about-card card stagger-item"><p>Risi Creative, yapay zekânın gücünü reklam ve tasarım dünyasıyla birleştiren bağımsız bir yaratıcı ajanstır. Markalara yalnızca dikkat çekici değil; akıllı, veriye dayalı ve kalıcı çözümler sunuyoruz.</p><p>Yaratıcı ekibi otomasyonla güçlendirerek hedeflerinize daha hızlı ulaşmanızı sağlıyoruz — biraz da eğlenerek.</p></div>
       </div>
     </section>
 
@@ -617,6 +631,18 @@
     function tick(){ if(!clock) return; var d=new Date(); clock.textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(function(x){return(x<10?'0':'')+x;}).join(':'); }
     tick(); setInterval(tick,1000);
 
+    /* Scroll progress bar (rAF-driven, no scroll listener) */
+    var progress=document.getElementById('progress');
+    if(progress){
+      (function loop(){
+        var h=document.documentElement;
+        var scrollTop=h.scrollTop||document.body.scrollTop;
+        var height=h.scrollHeight-h.clientHeight;
+        progress.style.width=(height>0?(scrollTop/height*100):0)+'%';
+        requestAnimationFrame(loop);
+      })();
+    }
+
     var lenis=null;
     if(typeof Lenis!=='undefined' && !reduce){ try{ lenis=new Lenis({lerp:0.09,smoothWheel:true}); (function raf(t){ lenis.raf(t); requestAnimationFrame(raf); })(); if(hasGSAP&&window.ScrollTrigger){ lenis.on('scroll',ScrollTrigger.update); } }catch(e){ lenis=null; } }
     function goTo(s){ var el=document.querySelector(s); if(!el) return; if(lenis) lenis.scrollTo(el,{offset:-70}); else el.scrollIntoView({behavior:reduce?'auto':'smooth'}); }
@@ -636,9 +662,46 @@
         b.addEventListener('mouseleave',function(){ b.style.transform=''; });
       });
       document.querySelectorAll('[data-tilt]').forEach(function(el){
-        el.addEventListener('mousemove',function(e){ var r=el.getBoundingClientRect(); var rx=((e.clientY-r.top)/r.height-0.5)*-5; var ry=((e.clientX-r.left)/r.width-0.5)*5; el.style.transform='perspective(900px) rotateX('+rx+'deg) rotateY('+ry+'deg)'; });
+        var deg=el.hasAttribute('data-tilt-soft')?2.5:5;
+        el.addEventListener('mousemove',function(e){ var r=el.getBoundingClientRect(); var rx=((e.clientY-r.top)/r.height-0.5)*-deg; var ry=((e.clientX-r.left)/r.width-0.5)*deg; el.style.transform='perspective(900px) rotateX('+rx+'deg) rotateY('+ry+'deg)'; });
         el.addEventListener('mouseleave',function(){ el.style.transform=''; });
       });
+    }
+
+    /* Nav scroll-spy + sliding indicator (IntersectionObserver, no scroll listener) */
+    var navEl=document.getElementById('mainNav'), navIndicator=document.getElementById('navIndicator');
+    var navLinks=Array.prototype.slice.call(document.querySelectorAll('[data-nav]'));
+    function moveIndicatorTo(el){
+      if(!navIndicator||!navEl||!el) return;
+      var r=el.getBoundingClientRect(), pr=navEl.getBoundingClientRect();
+      navIndicator.style.width=r.width+'px';
+      navIndicator.style.transform='translateX('+(r.left-pr.left-6)+'px)';
+      navIndicator.style.opacity='1';
+    }
+    if(navEl && navIndicator && navLinks.length){
+      var activeLink=null;
+      if(hover){
+        navLinks.forEach(function(a){ a.addEventListener('mouseenter',function(){ moveIndicatorTo(a); }); });
+        navEl.addEventListener('mouseleave',function(){ if(activeLink) moveIndicatorTo(activeLink); else navIndicator.style.opacity='0'; });
+      }
+      var spyMap=[
+        {href:'#top', el:document.querySelector('.hero')},
+        {href:'#work', el:document.getElementById('work')},
+        {href:'#sistem', el:document.getElementById('sistem')},
+        {href:'#services', el:document.getElementById('services')}
+      ].filter(function(m){ return m.el; });
+      if('IntersectionObserver' in window && spyMap.length){
+        var io=new IntersectionObserver(function(entries){
+          entries.forEach(function(entry){
+            if(!entry.isIntersecting) return;
+            var match=spyMap.filter(function(m){ return m.el===entry.target; })[0];
+            if(!match) return;
+            var link=navLinks.filter(function(a){ return a.getAttribute('href')===match.href; })[0];
+            if(link){ navLinks.forEach(function(a){ a.classList.remove('active'); }); link.classList.add('active'); activeLink=link; moveIndicatorTo(link); }
+          });
+        }, {rootMargin:'-45% 0px -45% 0px', threshold:0});
+        spyMap.forEach(function(m){ io.observe(m.el); });
+      }
     }
 
     var themeBtn=document.getElementById('themeBtn'), metaTheme=document.querySelector('meta[name="theme-color"]');
@@ -663,9 +726,16 @@
     function revealHero(){ if(!hasGSAP||reduce){ document.querySelectorAll('.line-mask > *').forEach(function(s){ s.style.transform='none'; }); document.querySelectorAll('.hero .fade').forEach(function(f){ f.classList.add('in'); }); return; }
       gsap.to('.hero h1 .line-mask > *',{y:'0%',duration:1.05,stagger:0.09,ease:'power4.out'});
       gsap.to('.hero .fade',{opacity:1,y:0,duration:.9,delay:0.45,ease:'power3.out'}); }
-    function initScroll(){ if(!hasGSAP||reduce){ document.querySelectorAll('.fade').forEach(function(f){ f.classList.add('in'); }); return; }
+    function initScroll(){ if(!hasGSAP||reduce){ document.querySelectorAll('.fade, .stagger-item').forEach(function(f){ f.classList.add('in'); }); return; }
       gsap.registerPlugin(ScrollTrigger);
       document.querySelectorAll('.fade').forEach(function(el){ gsap.to(el,{opacity:1,y:0,duration:.9,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 92%'}}); });
+      document.querySelectorAll('[data-stagger]').forEach(function(container){
+        var items=Array.prototype.slice.call(container.children).filter(function(c){ return c.classList.contains('stagger-item'); });
+        if(!items.length) return;
+        ScrollTrigger.create({ trigger:container, start:'top 88%', once:true, onEnter:function(){
+          gsap.to(items,{opacity:1,y:0,duration:.7,ease:'power3.out',stagger:0.07});
+        }});
+      });
       document.querySelectorAll('.val .n').forEach(function(nEl){ var v=nEl.parentNode, tg=(v.textContent.indexOf('×')>-1?3:(v.textContent.indexOf('+')>-1?10:0)); if(!tg) return; var o={n:0}; ScrollTrigger.create({trigger:v,start:'top 92%',once:true,onEnter:function(){ gsap.to(o,{n:tg,duration:1.3,ease:'power2.out',onUpdate:function(){ nEl.textContent=Math.round(o.n); }}); }}); });
     }
     function start(){ if(window.__st) return; window.__st=true;
